@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<script>document.documentElement.classList.add("js")</script>
 <title>Atif Akbar Biswas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,6 +21,22 @@ a{color:inherit;text-decoration:none}
 .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
 ::selection{background:rgba(77,124,255,.45)}
 
+/* loader */
+#ld{position:fixed;inset:0;z-index:200;background:radial-gradient(ellipse at 72% 42%,rgba(77,124,255,.11),transparent 55%),#000;display:none;transition:transform 1.1s cubic-bezier(.77,0,.18,1)}
+html.js #ld{display:block}
+#ld.go{transform:translateY(-100%)}
+#ldc{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ldtop,.ldbot{position:absolute;left:0;right:0;display:flex;justify-content:space-between;padding:0 28px}
+.ldtop{top:calc(env(safe-area-inset-top,0px) + 24px)}
+.ldbot{bottom:calc(env(safe-area-inset-bottom,0px) + 30px);align-items:flex-end}
+.ldtop .mono,.ldbot .mono{color:#a9a9b3}
+#ldp{font-size:clamp(64px,13vw,170px);font-weight:500;letter-spacing:-.05em;line-height:.78;font-variant-numeric:tabular-nums;color:var(--fg)}
+.ldb{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--line)}
+.ldb i{display:block;height:100%;width:0;background:var(--fg)}
+.ldd::after{content:"";animation:dots 1.4s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+html.js:not(.ready) body{overflow:hidden}
+html.js:not(.ready) .hero .in>*,html.js:not(.ready) .nav,html.js:not(.ready) .cue i{animation-play-state:paused}
 /* nav */
 .nav{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 18px;border:1px solid rgba(255,255,255,.1);border-radius:999px;background:rgba(10,10,12,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .45s cubic-bezier(.2,.7,.2,1),opacity .45s;animation:fade 1s .5s both}
 .nav.hide{transform:translate(-50%,-160%);opacity:0}
@@ -133,6 +150,10 @@ html.js .rv.in{opacity:1;transform:none}
 </style>
 </head>
 <body>
+<div id="ld" aria-hidden="true"><canvas id="ldc"></canvas>
+  <div class="ldtop"><span class="mono">Atif Akbar Biswas</span><span class="mono">511 keV · 8×8 pixel detector</span></div>
+  <div class="ldbot"><span class="mono"><span id="ldl">Calibrating detector</span><span class="ldd" id="ldd"></span></span><span id="ldp">0</span></div>
+  <div class="ldb"><i id="ldbar"></i></div></div>
 <nav class="nav" id="nav">
   <b>Atif</b><a class="l" href="#about">About</a><a class="l" href="#research">Research</a><a class="l x" href="#project">Project</a><a class="l" href="#mimamsa">Mimamsa</a><a class="cta" href="#contact">Contact</a>
 </nav>
@@ -220,6 +241,71 @@ html.js .rv.in{opacity:1;transform:none}
 
 <script>
 document.documentElement.classList.add('js');
+/* loader: photons from a source hit a pixel detector, a spectrum builds up */
+(function(){
+var ld=document.getElementById('ld');if(!ld)return;
+var root=document.documentElement,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,finished=false;
+function done(){if(finished)return;finished=true;root.classList.add('ready');ld.classList.add('go');setTimeout(function(){ld.remove()},1200)}
+if(reduce){ld.remove();root.classList.add('ready');return}
+var c=document.getElementById('ldc'),g=c.getContext('2d'),W,H,dpr,N=8,cs,gp,GW,SX,SY,GX,GY,cells=[],ph=[],rg=[],NB=48,bins=[],hits=0,acc=0,ending=false,loaded=document.readyState==='complete';
+for(var q=0;q<NB;q++)bins.push(0);
+function layout(){var r=c.getBoundingClientRect(),old=cells;dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;c.width=W*dpr;c.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+ cs=Math.max(11,Math.min(22,Math.min(W,H)*.032));gp=Math.max(3,cs*.22);GW=N*(cs+gp)-gp;
+ SX=W<700?W*.14:W*.2;SY=H*.4;GX=W<700?W-GW-W*.1:W*.72-GW/2;GY=SY-GW/2;cells=[];
+ for(var i=0;i<N*N;i++)cells.push({x:GX+(i%N)*(cs+gp),y:GY+Math.floor(i/N)*(cs+gp),n:old[i]?old[i].n:0,f:old[i]?old[i].f:0})}
+layout();addEventListener('resize',layout);
+addEventListener('load',function(){loaded=true});setTimeout(function(){loaded=true},5000);setTimeout(done,9000);
+var t0=performance.now(),last=t0,MIN=2800,TARGET=200;
+function gauss(){return (Math.random()+Math.random()+Math.random()-1.5)/.75}
+function spawn(){var cx=Math.max(0,Math.min(N-1,Math.round(3.5+gauss()*1.6))),cy=Math.max(0,Math.min(N-1,Math.round(3.5+gauss()*1.6))),k=cells[cy*N+cx];ph.push({x:SX,y:SY,tx:k.x+cs/2,ty:k.y+cs/2,k:k})}
+function count(){var b=Math.random()<.6?Math.round(34+gauss()*3.3):Math.floor(30*Math.pow(Math.random(),.7));bins[Math.max(0,Math.min(NB-1,b))]++}
+function mono(s,x,y,al){g.font='10.5px "JetBrains Mono",monospace';g.textAlign=al||'center';g.fillStyle='#6b6b74';g.fillText(s,x,y)}
+function frame(now){
+ if(!ld.isConnected)return;
+ var dt=Math.min((now-last)/1000,.05),el=now-t0,sp=Math.max(420,(GX-SX)*1.9);last=now;
+ acc+=dt*(hits>=TARGET?25:45+60*Math.min(el/MIN,1));while(acc>=1){spawn();acc--}
+ g.clearRect(0,0,W,H);g.globalCompositeOperation='source-over';
+ /* beam cone + axis */
+ g.fillStyle='rgba(77,124,255,.04)';g.beginPath();g.moveTo(SX,SY);g.lineTo(GX-8,GY-4);g.lineTo(GX-8,GY+GW+4);g.closePath();g.fill();
+ g.setLineDash([2,6]);g.strokeStyle='#26262d';g.lineWidth=1;g.beginPath();g.moveTo(SX+16,SY);g.lineTo(GX-8,SY);g.stroke();g.setLineDash([]);
+ /* detector */
+ g.strokeStyle='#1c1c21';g.strokeRect(GX-7.5,GY-7.5,GW+15,GW+15);
+ cells.forEach(function(k){k.f=Math.max(0,k.f-dt*2.4);
+  g.strokeStyle='#202027';g.strokeRect(k.x+.5,k.y+.5,cs-1,cs-1);
+  if(k.n){g.fillStyle='rgba(77,124,255,'+(.1+k.n*.12)+')';g.fillRect(k.x,k.y,cs,cs)}
+  if(k.f>0){g.fillStyle='rgba(225,236,255,'+k.f+')';g.fillRect(k.x,k.y,cs,cs)}});
+ for(var i=rg.length-1;i>=0;i--){var r=rg[i];r.t+=dt*1.8;if(r.t>=1){rg.splice(i,1);continue}g.strokeStyle='rgba(207,224,255,'+(1-r.t)*.7+')';g.lineWidth=1;g.strokeRect(r.x-r.t*cs*.9,r.y-r.t*cs*.9,cs+r.t*cs*1.8,cs+r.t*cs*1.8)}
+ /* source */
+ for(var s=0;s<3;s++){var pr=((now/1100)+s/3)%1;g.strokeStyle='rgba(154,107,255,'+(1-pr)*.5+')';g.lineWidth=1;g.beginPath();g.arc(SX,SY,5+pr*30,0,6.283);g.stroke()}
+ var gl=g.createRadialGradient(SX,SY,0,SX,SY,22);gl.addColorStop(0,'rgba(180,160,255,.5)');gl.addColorStop(1,'rgba(180,160,255,0)');g.fillStyle=gl;g.beginPath();g.arc(SX,SY,22,0,6.283);g.fill();
+ g.fillStyle='#f4f4f6';g.beginPath();g.arc(SX,SY,3.6,0,6.283);g.fill();
+ mono('SOURCE',SX,SY+46);mono('8 × 8 DETECTOR',GX+GW/2,GY+GW+34);
+ /* photons */
+ g.globalCompositeOperation='lighter';
+ for(var j=ph.length-1;j>=0;j--){var p=ph[j],dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy),st=sp*dt;
+  if(d<=st){p.k.n=Math.min(p.k.n+1,6);p.k.f=1;rg.push({x:p.k.x,y:p.k.y,t:0});hits++;count();ph.splice(j,1);continue}
+  var ux=dx/d,uy=dy/d;p.x+=ux*st;p.y+=uy*st;var L=64,gr=g.createLinearGradient(p.x,p.y,p.x-ux*L,p.y-uy*L);
+  gr.addColorStop(0,'rgba(190,210,255,.9)');gr.addColorStop(1,'rgba(77,124,255,0)');
+  g.strokeStyle=gr;g.lineWidth=5;g.globalAlpha=.18;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-ux*L,p.y-uy*L);g.stroke();
+  g.globalAlpha=1;g.lineWidth=1.5;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-ux*L,p.y-uy*L);g.stroke();
+  g.fillStyle='#fff';g.beginPath();g.arc(p.x,p.y,1.9,0,6.283);g.fill()}
+ g.globalCompositeOperation='source-over';g.globalAlpha=1;
+ /* spectrum builds up */
+ var x0=W<700?28:W*.1,x1=W<700?W-28:W*.62,base=H*(W<700?.72:.76),hh=Math.min(96,H*.13),mx=1,bw=(x1-x0)/(NB-1);
+ for(var m=0;m<NB;m++)if(bins[m]>mx)mx=bins[m];
+ g.strokeStyle='#26262d';g.lineWidth=1;g.beginPath();g.moveTo(x0,base+.5);g.lineTo(x1,base+.5);g.stroke();
+ g.beginPath();g.moveTo(x0,base);for(var n=0;n<NB;n++)g.lineTo(x0+n*bw,base-bins[n]/mx*hh);g.lineTo(x1,base);g.closePath();
+ var fg=g.createLinearGradient(0,base-hh,0,base);fg.addColorStop(0,'rgba(77,124,255,.38)');fg.addColorStop(1,'rgba(77,124,255,0)');g.fillStyle=fg;g.fill();
+ g.strokeStyle='rgba(207,224,255,.85)';g.lineWidth=1.2;g.beginPath();for(var o=0;o<NB;o++){var yy=base-bins[o]/mx*hh;o?g.lineTo(x0+o*bw,yy):g.moveTo(x0,yy)}g.stroke();
+ mono('ENERGY',x1,base+18,'right');mono('511 keV',x0+34*bw,base+18);
+ /* progress */
+ var prog=Math.min(hits/TARGET,el/MIN,1),pct=Math.floor(prog*100);if(!loaded&&pct>99)pct=99;
+ document.getElementById('ldp').textContent=pct;document.getElementById('ldbar').style.width=pct+'%';
+ if(pct>=100&&!ending){ending=true;document.getElementById('ldl').textContent='Ready';document.getElementById('ldd').className='';cells.forEach(function(k){k.f=1});setTimeout(done,500)}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(function(n){last=n;t0=n;frame(n)});
+})();
+
 (function(){
 var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function $(s){return document.querySelector(s)}
